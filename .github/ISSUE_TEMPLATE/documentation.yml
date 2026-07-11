@@ -1,0 +1,31 @@
+name: Melhorar documentação
+description: Relate conteúdo ausente, incorreto ou pouco claro.
+title: "[Docs]: "
+labels: ["documentation"]
+body:
+  - type: input
+    id: document
+    attributes:
+      label: Documento ou seção
+      placeholder: README, guia local, arquitetura...
+    validations:
+      required: true
+  - type: textarea
+    id: issue
+    attributes:
+      label: Problema encontrado
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Alteração sugerida
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Segurança
+      options:
+        - label: A sugestão não contém dados privados ou credenciais.
+          required: true

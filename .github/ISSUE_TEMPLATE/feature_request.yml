@@ -1,0 +1,54 @@
+name: Solicitar funcionalidade
+description: Proponha uma melhoria alinhada ao produto.
+title: "[Feature]: "
+labels: ["enhancement", "needs-discussion"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema a resolver
+      description: Qual necessidade real motivou esta proposta?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solução proposta
+    validations:
+      required: true
+  - type: dropdown
+    id: audience
+    attributes:
+      label: Público beneficiado
+      multiple: true
+      options: [Colaborador, Técnico de Segurança, RH, Gestor, Empresa, Contribuidor]
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impacto no projeto
+  - type: textarea
+    id: modules
+    attributes:
+      label: Módulos afetados
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+  - type: textarea
+    id: risks
+    attributes:
+      label: Possíveis riscos
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependências externas
+      description: APIs, serviços, bibliotecas ou aprovações necessárias.
+  - type: checkboxes
+    id: discussion
+    attributes:
+      label: Confirmação
+      options:
+        - label: Entendo que a proposta deve ser discutida antes da implementação.
+          required: true

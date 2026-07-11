@@ -1,0 +1,72 @@
+name: Relatar um bug
+description: Informe um comportamento incorreto reproduzível.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: "Não inclua credenciais, dados pessoais ou logs privados."
+  - type: textarea
+    id: description
+    attributes:
+      label: Descrição
+      description: O que aconteceu?
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: Módulo afetado
+      options: [Dashboard, Colaboradores, Perguntas, Envios, Caixa de Entrada, Central Operacional, Pendências, Relatórios, Onboarding, WhatsApp, Banco de dados, Outro]
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passos para reproduzir
+      placeholder: "1. Acesse...\n2. Clique...\n3. Observe..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamento esperado
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Comportamento observado
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Ambiente
+      placeholder: local, homologação ou outro
+  - type: input
+    id: browser
+    attributes:
+      label: Navegador e versão
+  - type: input
+    id: os
+    attributes:
+      label: Sistema operacional
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs sanitizados
+      description: Remova tokens, telefones, e-mails e outros dados privados.
+      render: shell
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Capturas de tela
+      description: Arraste imagens sem dados sensíveis, quando aplicável.
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Segurança
+      options:
+        - label: Confirmei que esta Issue não contém dados sensíveis.
+          required: true

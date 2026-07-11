@@ -1,0 +1,593 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  OWNER
+  ADMIN
+  VIEWER
+}
+
+enum CompanyStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum QuestionType {
+  YES_NO
+  TEXT
+  NUMBER
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  ANSWERED
+  EXPIRED
+  FAILED
+}
+
+enum AnswerSource {
+  WHATSAPP
+  MANUAL
+  TEST
+}
+
+enum PendingType {
+  NO_RESPONSE
+  UNSAFE_CONDITION
+  EPI_PROBLEM
+  INCIDENT_REPORT
+  OTHER
+}
+
+enum PendingStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CANCELED
+}
+
+enum ClassificationCategory {
+  NORMAL
+  EPI
+  UNSAFE_CONDITION
+  NEAR_MISS
+  INCIDENT
+  OTHER
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum HistoryEventType {
+  DELIVERY_SENT
+  ANSWER_RECEIVED
+  ANSWER_CLASSIFIED
+  PENDING_CREATED
+  PENDING_RESOLVED
+  PENDING_CANCELED
+  ACTION_PLAN_CREATED
+  ACTION_PLAN_UPDATED
+  OCCURRENCE_CREATED
+  CONVERSATION_MESSAGE
+}
+
+enum ConversationStatus {
+  OPEN
+  WAITING_TECHNICIAN
+  WAITING_EMPLOYEE
+  RESOLVED
+  ARCHIVED
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum MessageSource {
+  WHATSAPP
+  PANEL
+  SYSTEM
+}
+
+enum AttachmentType {
+  PHOTO
+  VIDEO
+  AUDIO
+  DOCUMENT
+}
+
+enum OccurrenceStatus {
+  OPEN
+  RESOLVED
+  CANCELED
+}
+
+enum ActionPlanStatus {
+  OPEN
+  IN_PROGRESS
+  DONE
+  CANCELED
+}
+
+enum WhatsAppExternalStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  RECEIVED
+}
+
+enum WebhookEventStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
+model Company {
+  id                    String        @id @default(cuid())
+  name                  String
+  cnpj                  String?       @unique
+  phone                 String?
+  whatsappPhoneNumberId String?
+  contactName           String?
+  segment               String?
+  expectedEmployees     Int?
+  onboardingImportMode  String?
+  desiredModules        String[]      @default([])
+  onboardingCompletedAt DateTime?
+  status                CompanyStatus @default(ACTIVE)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  users           User[]
+  employees       Employee[]
+  questions       Question[]
+  deliveries      MessageDelivery[]
+  pendingItems    PendingItem[]
+  historyEvents   HistoryEvent[]
+  conversations   Conversation[]
+  messages        Message[]
+  internalNotes   InternalNote[]
+  attachments     Attachment[]
+  occurrences     Occurrence[]
+  actionPlans     ActionPlan[]
+  classifications ClassificationResult[]
+  trendAlerts     TrendAlert[]
+  webhookEvents   WhatsAppWebhookEvent[]
+
+  @@index([whatsappPhoneNumberId])
+}
+
+model User {
+  id        String   @id @default(cuid())
+  companyId String
+  name      String
+  email     String   @unique
+  role      UserRole @default(ADMIN)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+}
+
+model Employee {
+  id                 String   @id @default(cuid())
+  companyId          String
+  name               String
+  phone              String
+  phoneNormalized    String?
+  document           String?
+  role               String?
+  department         String?
+  registrationNumber String?
+  unit               String?
+  team               String?
+  shift              String?
+  supervisor         String?
+  active             Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  company         Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  deliveries      MessageDelivery[]
+  answers         Answer[]
+  pendingItems    PendingItem[]
+  conversations   Conversation[]
+  messages        Message[]
+  occurrences     Occurrence[]
+  actionPlans     ActionPlan[]
+  classifications ClassificationResult[]
+  historyEvents   HistoryEvent[]
+
+  @@index([companyId])
+  @@index([phone])
+  @@index([phoneNormalized])
+  @@index([registrationNumber])
+  @@index([department])
+  @@index([unit])
+  @@index([team])
+}
+
+model Conversation {
+  id                     String                 @id @default(cuid())
+  companyId              String
+  employeeId             String
+  assignedTechnicianName String?
+  title                  String
+  status                 ConversationStatus     @default(OPEN)
+  priority               Priority               @default(MEDIUM)
+  category               ClassificationCategory @default(OTHER)
+  lastMessageAt          DateTime?
+  resolvedAt             DateTime?
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+
+  company         Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee        Employee               @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  messages        Message[]
+  internalNotes   InternalNote[]
+  attachments     Attachment[]
+  occurrences     Occurrence[]
+  actionPlans     ActionPlan[]
+  classifications ClassificationResult[]
+  historyEvents   HistoryEvent[]
+
+  @@index([companyId, status])
+  @@index([companyId, priority])
+  @@index([employeeId])
+  @@index([lastMessageAt])
+  @@index([resolvedAt])
+}
+
+model Message {
+  id                String                  @id @default(cuid())
+  companyId         String
+  conversationId    String
+  employeeId        String?
+  direction         MessageDirection
+  source            MessageSource
+  body              String
+  provider          String?
+  externalMessageId String?
+  externalStatus    WhatsAppExternalStatus?
+  providerError     String?
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  readAt            DateTime?
+  failedAt          DateTime?
+  receivedAt        DateTime?
+  createdAt         DateTime                @default(now())
+
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  employee     Employee?    @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  attachments  Attachment[]
+
+  @@index([companyId, createdAt])
+  @@index([conversationId, createdAt])
+  @@index([direction])
+  @@index([source])
+  @@index([provider])
+  @@index([externalMessageId])
+  @@index([externalStatus])
+}
+
+model Attachment {
+  id             String         @id @default(cuid())
+  companyId      String
+  conversationId String
+  messageId      String?
+  type           AttachmentType
+  storageUrl     String?
+  fileName       String?
+  mimeType       String?
+  size           Int?
+  createdAt      DateTime       @default(now())
+
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  message      Message?     @relation(fields: [messageId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, createdAt])
+  @@index([conversationId])
+  @@index([messageId])
+  @@index([type])
+}
+
+model InternalNote {
+  id             String   @id @default(cuid())
+  companyId      String
+  conversationId String
+  authorName     String
+  body           String
+  createdAt      DateTime @default(now())
+
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, createdAt])
+  @@index([conversationId])
+}
+
+model Occurrence {
+  id             String                 @id @default(cuid())
+  companyId      String
+  conversationId String
+  employeeId     String
+  title          String
+  description    String
+  category       ClassificationCategory @default(OTHER)
+  priority       Priority               @default(HIGH)
+  status         OccurrenceStatus       @default(OPEN)
+  createdAt      DateTime               @default(now())
+  resolvedAt     DateTime?
+
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  employee     Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status])
+  @@index([conversationId])
+  @@index([employeeId])
+  @@index([priority])
+}
+
+model ClassificationResult {
+  id                   String                 @id @default(cuid())
+  companyId            String
+  employeeId           String?
+  answerId             String?
+  conversationId       String?
+  category             ClassificationCategory
+  subcategory          String?
+  criticality          Priority               @default(LOW)
+  department           String?
+  suggestedResponsible String?
+  recommendedDueAt     DateTime?
+  shouldCreatePending  Boolean                @default(false)
+  explanation          String
+  createdAt            DateTime               @default(now())
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee     Employee?     @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  answer       Answer?       @relation(fields: [answerId], references: [id], onDelete: SetNull)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, createdAt])
+  @@index([category])
+  @@index([criticality])
+  @@index([answerId])
+  @@index([conversationId])
+}
+
+model ActionPlan {
+  id             String           @id @default(cuid())
+  companyId      String
+  employeeId     String
+  pendingId      String?
+  conversationId String?
+  title          String
+  description    String
+  responsible    String
+  status         ActionPlanStatus @default(OPEN)
+  dueAt          DateTime?
+  evidenceNotes  String?
+  completedAt    DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee     Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  pendingItem  PendingItem?  @relation(fields: [pendingId], references: [id], onDelete: SetNull)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, status])
+  @@index([employeeId])
+  @@index([pendingId])
+  @@index([conversationId])
+  @@index([dueAt])
+}
+
+model TrendAlert {
+  id            String                 @id @default(cuid())
+  companyId     String
+  category      ClassificationCategory
+  subcategory   String?
+  department    String?
+  percentChange Int
+  message       String
+  createdAt     DateTime               @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, createdAt])
+  @@index([category])
+}
+
+model Question {
+  id                 String       @id @default(cuid())
+  companyId          String
+  title              String
+  text               String
+  type               QuestionType @default(YES_NO)
+  active             Boolean      @default(true)
+  status             String       @default("ACTIVE")
+  classification     String       @default("ROUTINE")
+  responseType       String       @default("YES_NO")
+  channel            String       @default("WHATSAPP")
+  priority           Priority     @default(LOW)
+  requiresEvidence   Boolean      @default(false)
+  targetMode         String       @default("COLLECTIVE")
+  target             Json?
+  schedule           Json?
+  responseDeadline   Json?
+  automaticActions   Json?
+  alternatives       Json?
+  normativeReference String?
+  lastSentAt         DateTime?
+  nextSentAt         DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  company    Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  deliveries MessageDelivery[]
+  answers    Answer[]
+
+  @@index([companyId])
+  @@index([companyId, status])
+  @@index([companyId, targetMode])
+}
+
+model MessageDelivery {
+  id                String                  @id @default(cuid())
+  companyId         String
+  employeeId        String
+  questionId        String
+  status            DeliveryStatus          @default(PENDING)
+  message           String
+  provider          String?
+  externalMessageId String?
+  externalStatus    WhatsAppExternalStatus?
+  providerError     String?
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  readAt            DateTime?
+  failedAt          DateTime?
+  dueAt             DateTime
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee     Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  question     Question      @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answer       Answer?
+  pendingItems PendingItem[]
+
+  @@index([companyId, createdAt])
+  @@index([employeeId])
+  @@index([questionId])
+  @@index([status])
+  @@index([provider])
+  @@index([externalMessageId])
+  @@index([externalStatus])
+}
+
+model Answer {
+  id                 String                 @id @default(cuid())
+  deliveryId         String                 @unique
+  employeeId         String
+  questionId         String
+  value              String
+  source             AnswerSource           @default(WHATSAPP)
+  category           ClassificationCategory @default(NORMAL)
+  classificationType String?
+  priority           Priority               @default(LOW)
+  isCritical         Boolean                @default(false)
+  receivedAt         DateTime               @default(now())
+
+  delivery        MessageDelivery        @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  employee        Employee               @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  question        Question               @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  historyEvents   HistoryEvent[]
+  classifications ClassificationResult[]
+
+  @@index([employeeId])
+  @@index([questionId])
+  @@index([category])
+  @@index([isCritical])
+  @@index([receivedAt])
+}
+
+model PendingItem {
+  id          String        @id @default(cuid())
+  companyId   String
+  employeeId  String
+  deliveryId  String?
+  type        PendingType
+  status      PendingStatus @default(OPEN)
+  priority    Priority      @default(MEDIUM)
+  description String
+  dueAt       DateTime?
+  resolvedAt  DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  company       Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee      Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  delivery      MessageDelivery? @relation(fields: [deliveryId], references: [id], onDelete: SetNull)
+  historyEvents HistoryEvent[]
+  actionPlans   ActionPlan[]
+
+  @@index([companyId, status])
+  @@index([companyId, priority])
+  @@index([employeeId])
+  @@index([deliveryId])
+}
+
+model HistoryEvent {
+  id             String           @id @default(cuid())
+  companyId      String
+  deliveryId     String?
+  answerId       String?
+  pendingId      String?
+  conversationId String?
+  type           HistoryEventType
+  title          String
+  description    String
+  metadata       Json?
+  createdAt      DateTime         @default(now())
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  answer       Answer?       @relation(fields: [answerId], references: [id], onDelete: SetNull)
+  pendingItem  PendingItem?  @relation(fields: [pendingId], references: [id], onDelete: SetNull)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  employee     Employee?     @relation(fields: [employeeId], references: [id])
+  employeeId   String?
+
+  @@index([companyId, createdAt])
+  @@index([deliveryId])
+  @@index([answerId])
+  @@index([pendingId])
+  @@index([conversationId])
+  @@index([type])
+}
+
+model WhatsAppWebhookEvent {
+  id                  String             @id @default(cuid())
+  companyId           String?
+  provider            String             @default("META")
+  externalEventId     String             @unique
+  eventType           String
+  fromPhone           String?
+  fromPhoneNormalized String?
+  externalMessageId   String?
+  status              WebhookEventStatus @default(RECEIVED)
+  safeSummary         String?
+  processedAt         DateTime?
+  createdAt           DateTime           @default(now())
+
+  company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+  @@index([eventType])
+  @@index([externalMessageId])
+  @@index([fromPhoneNormalized])
+  @@index([status])
+  @@index([createdAt])
+}
